@@ -17,7 +17,7 @@
 <link rel="apple-touch-startup-image" media="(device-width: 768px) and (device-height: 1024px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="img/start-portrait.png">
 <link rel="apple-touch-startup-image" media="(device-width: 768px) and (device-height: 1024px) and (-webkit-device-pixel-ratio: 2) and (orientation: landscape)" href="img/start-landscape.png">
 <link rel="preload" as="font" type="font/woff2" href="fonts/shrikhand.woff2" crossorigin>
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=2">
 </head>
 <body>
 <div id="app">
@@ -61,7 +61,10 @@
     <div class="screen"><div id="player"></div></div>
 
     <section class="now" aria-live="polite">
-      <h1 id="title">Finding the newest episode</h1>
+      <div class="headline">
+        <h1 id="title">Finding the newest episode</h1>
+        <button id="big" type="button" class="btn">Full screen</button>
+      </div>
       <div class="meta">
         <p id="when"></p>
         <div class="steps">
@@ -77,6 +80,7 @@
           <button id="stripYes" type="button" class="btn strong">Continue</button>
         </div>
       </div>
+      <button id="small" type="button" class="small">Exit full screen</button>
     </section>
   </main>
 
@@ -90,6 +94,6 @@
     <div class="list" id="list"></div>
   </aside>
 </div>
-<script src="app.js"></script>
+<script src="app.js?v=2"></script>
 </body>
 </html>

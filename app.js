@@ -18,6 +18,7 @@
   var ready = false;
   var playing = false;
   var topping = false; // reading a playlist, not showing an episode
+  var stopTopUp = null;
   var saveTimer = null;
   var countTimer = null;
   var stripYes = null;
@@ -166,6 +167,7 @@
 
   function show(i, play) {
     if (!eps[i]) return;
+    if (topping) stopTopUp(); // she picked something while the check was still running
     remember();
     now = i;
     hideStrip();
@@ -245,6 +247,14 @@
     countTimer = setInterval(tick, 1000);
   }
 
+  /* ---------- Full screen ---------- */
+  function big(on) {
+    root.classList.toggle('big', on);
+    if (!on) reveal();
+  }
+  $('big').addEventListener('click', function () { big(true); if (ready && !playing) player.playVideo(); });
+  $('small').addEventListener('click', function () { big(false); });
+
   /* ---------- The one-line strip under the title ---------- */
   function strip(text, yes, noLabel, yesLabel) {
     hideStrip();
@@ -320,6 +330,7 @@
     var tries = 0, ids = {};
     eps.forEach(function (e) { ids[e.id] = 1; });
     player.cuePlaylist({ listType: 'playlist', list: pl, index: 0 });
+    stopTopUp = function () { clearInterval(poll); topping = false; };
     var poll = setInterval(function () {
       var got = player.getPlaylist && player.getPlaylist();
       if (!(got && got.length) && ++tries < 24) return;
