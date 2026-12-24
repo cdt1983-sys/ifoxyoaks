@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>iFoxyOaks Player</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="theme-color" content="#32142a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="iFoxyOaks">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" href="img/icon-180.png">
+<link rel="apple-touch-icon" sizes="152x152" href="img/icon-152.png">
+<link rel="icon" type="image/png" href="img/icon-180.png">
+<link rel="apple-touch-startup-image" media="(device-width: 768px) and (device-height: 1024px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="img/start-portrait.png">
+<link rel="apple-touch-startup-image" media="(device-width: 768px) and (device-height: 1024px) and (-webkit-device-pixel-ratio: 2) and (orientation: landscape)" href="img/start-landscape.png">
+<link rel="preload" as="font" type="font/woff2" href="fonts/shrikhand.woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <main class="stage">
+    <header class="perch">
+      <button class="wordmark" id="wordmark" type="button" aria-label="iFoxyOaks Player. Go to the newest episode">
+        iFoxyOaks <span>Player</span>
+      </button>
+      <p class="greeting" id="greeting" hidden></p>
+      <button class="fox" id="fox" type="button" aria-label="Fox">
+        <svg viewBox="0 0 214 104" aria-hidden="true">
+          <g class="fox-tail">
+            <path d="M150 92C190 98 208 74 202 48C199 33 188 24 178 22C184 38 178 52 164 58Z" fill="#e2632a"/>
+            <path d="M203 53C202 34 190 24 178 22C182 33 181 42 176 49C185 55 194 56 203 53Z" fill="#ffe9d2"/>
+          </g>
+          <path d="M70 100C66 66 96 44 130 48C160 51 178 72 176 100Z" fill="#f47b36"/>
+          <path d="M134 100C130 82 142 70 156 72C171 75 178 88 176 100Z" fill="#e2632a"/>
+          <path d="M84 100C84 92 92 88 102 88L118 88C125 88 128 94 128 100Z" fill="#5b2230"/>
+          <path d="M20 100C20 92 26 88 34 88L52 88V100Z" fill="#5b2230"/>
+          <g class="fox-ear left"><path d="M28 52L24 12L58 34Z" fill="#f47b36"/><path d="M32 44L29 22L48 35Z" fill="#5b2230"/></g>
+          <g class="fox-ear right"><path d="M104 52L108 12L74 34Z" fill="#f47b36"/><path d="M100 44L103 22L84 35Z" fill="#5b2230"/></g>
+          <path d="M24 52C36 28 96 28 108 52C106 76 88 90 66 98C44 90 26 76 24 52Z" fill="#f47b36"/>
+          <path d="M24 53C40 54 54 66 58 84L66 98C44 90 26 76 24 53Z" fill="#ffe9d2"/>
+          <path d="M108 53C92 54 78 66 74 84L66 98C88 90 106 76 108 53Z" fill="#ffe9d2"/>
+          <ellipse cx="66" cy="93" rx="7.5" ry="5.5" fill="#32142a"/>
+          <g class="eyes-open" fill="#32142a"><ellipse cx="47" cy="61" rx="4.6" ry="6"/><ellipse cx="85" cy="61" rx="4.6" ry="6"/><circle cx="48.8" cy="58.6" r="1.6" fill="#ffe9d2"/><circle cx="86.8" cy="58.6" r="1.6" fill="#ffe9d2"/></g>
+          <g class="eyes-shut" fill="none" stroke="#32142a" stroke-width="3" stroke-linecap="round"><path d="M40 61Q47 68 54 61"/><path d="M78 61Q85 68 92 61"/></g>
+          <g class="santa">
+            <path d="M44 30C50 6 72 -2 100 8C108 11 113 18 114 26C106 20 98 20 92 24L88 34Z" fill="#c8283c"/>
+            <path d="M42 32C56 22 78 24 91 35" fill="none" stroke="#fff6ea" stroke-width="10" stroke-linecap="round"/>
+            <circle cx="115" cy="28" r="7.5" fill="#fff6ea"/>
+          </g>
+        </svg>
+      </button>
+      <svg class="branch" viewBox="0 0 700 26" preserveAspectRatio="none" aria-hidden="true">
+        <path d="M0 10C90 4 170 13 270 9C380 5 470 13 560 9C620 7 665 5 700 9V26H0Z" fill="#7a4a34"/>
+        <path d="M0 18C120 12 220 21 340 17C460 13 590 21 700 16V26H0Z" fill="#643a2a"/>
+      </svg>
+    </header>
+
+    <div class="screen"><div id="player"></div></div>
+
+    <section class="now" aria-live="polite">
+      <h1 id="title">Finding the newest episode</h1>
+      <div class="meta">
+        <p id="when"></p>
+        <div class="steps">
+          <button id="older" type="button" class="btn">Older</button>
+          <button id="newer" type="button" class="btn">Newer</button>
+          <button id="newest" type="button" class="btn strong">Newest episode</button>
+        </div>
+      </div>
+      <div class="strip" id="strip" hidden>
+        <p id="stripText"></p>
+        <div class="steps">
+          <button id="stripNo" type="button" class="btn">Not now</button>
+          <button id="stripYes" type="button" class="btn strong">Continue</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <aside class="shelf">
+    <div class="shelf-top">
+      <h2>Episodes</h2>
+      <label class="jump"><span class="sr">Jump to a month</span>
+        <select id="jump"></select>
+      </label>
+    </div>
+    <div class="list" id="list"></div>
+  </aside>
+</div>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,7 +1,8 @@
 """Adds new Hollyoaks "Global" episodes to episodes.json.
 
-Uses YouTube's public RSS feeds to spot new uploads and its oEmbed endpoint for
-titles. Standard library only. Episodes are only ever added, never removed.
+Looks at YouTube's public RSS feeds first and, because those are often down, at the
+channel's public pages second. Titles are confirmed through YouTube's oEmbed endpoint.
+Standard library only. Episodes are only ever added, never removed.
 """
 import datetime as dt
 import json
@@ -37,9 +38,8 @@ def get(url, tries=3):
 
 def parse_title(raw):
     """'Party! | Hollyoaks Global Ep6507 Tuesday 31st December 2024' -> parts"""
-    head, _, tail = raw.partition("|")
-    if not tail:
-        head, tail = raw, raw
+    m = re.match(r"(.*?)\s*(?:\||\bHollyoaks (?:Full )?(?:Global|Episode))(.*)", raw, re.S)
+    head, tail = m.groups() if m and m.group(1) else (raw, raw)
     m = re.search(r"(\d{1,2})(?:st|nd|rd|th)?\s+([A-Za-z]{3,9})\.?,?\s+(\d{4})", tail)
     date = None
     if m and m.group(2)[:3].lower() in MONTHS:
@@ -52,13 +52,50 @@ def parse_title(raw):
 
 
 def feed(query):
-    root = ET.fromstring(get(FEED + query))
-    channel = root.findtext("a:entry/yt:channelId", namespaces=NS) or ""
-    items = [(e.findtext("yt:videoId", namespaces=NS),
-              e.findtext("a:title", namespaces=NS) or "",
-              (e.findtext("a:published", namespaces=NS) or "")[:10])
-             for e in root.findall("a:entry", NS)]
-    return channel, items
+    root = ET.fromstring(get(FEED + query, tries=2))
+    return [(e.findtext("yt:videoId", namespaces=NS), e.findtext("a:title", namespaces=NS) or "")
+            for e in root.findall("a:entry", NS)]
+
+
+def page(path):
+    """[(id, title)] for every video or playlist shown on a public YouTube page, in order."""
+    html = get("https://www.youtube.com/" + path).decode("utf-8", "replace")
+    c = re.search(r'"externalId":"(UC[\w-]{22})"', html)
+    if c:
+        page.channel = c.group(1)
+    m = re.search(r"var ytInitialData\s*=\s*(\{.*?\});</script>", html, re.S)
+    if not m:
+        raise OSError("no data in page " + path)
+    out = {}
+
+    def text(t):
+        if isinstance(t, str):
+            return t
+        if isinstance(t, dict):
+            return t.get("content") or t.get("simpleText") or "".join(r.get("text", "") for r in t.get("runs", []))
+        return ""
+
+    def walk(n):
+        if isinstance(n, list):
+            for v in n:
+                walk(v)
+        elif isinstance(n, dict):
+            if "contentId" in n and "metadata" in n:
+                meta = n["metadata"].get("lockupMetadataViewModel", {})
+                out.setdefault(n["contentId"], text(meta.get("title")))
+            elif "videoId" in n and "title" in n:
+                out.setdefault(n["videoId"], text(n["title"]))
+            for v in n.values():
+                walk(v)
+
+    walk(json.loads(m.group(1)))
+    return list(out.items())
+
+
+def oembed(vid):
+    u = "https://www.youtube.com/oembed?format=json&url=" + urllib.parse.quote(
+        "https://www.youtube.com/watch?v=" + vid, safe="")
+    return json.loads(get(u))
 
 
 def is_episode(title):
@@ -74,56 +111,54 @@ def main():
     known = {e["id"] for e in eps}
     ok = 0
 
-    def add(vid, title, published):
-        if not vid or vid in known:
-            return
+    def add(vid, title):
         head, date, ep = parse_title(title)
-        e = {"id": vid, "title": head, "date": date or published}
+        e = {"id": vid, "title": head, "date": date or dt.date.today().isoformat()}
         if ep:
             e["ep"] = ep
         eps.append(e)
         known.add(vid)
         print("new:", e)
 
-    # 1. The yearly "Global Episodes" playlists. Everything in them counts.
-    for year, pid in sorted(data["playlists"].items(), reverse=True)[:2]:
-        try:
-            channel, items = feed("playlist_id=" + pid)
-            ok += 1
-            data["channel"] = data["channel"] or channel
-            for it in items:
-                add(*it)
-        except Exception as x:
-            print("playlist feed", year, "failed:", x)
+    # 1. Has the channel started a new "Global Episodes" playlist, as it does each January?
+    try:
+        for pid, title in page("@Hollyoaks/playlists"):
+            m = re.search(r"Global Episodes (\d{4})", title)
+            if m and pid.startswith("PL") and m.group(1) not in data["playlists"]:
+                data["playlists"][m.group(1)] = pid
+                print("new playlist:", m.group(1), pid)
+    except Exception as x:
+        print("playlists page failed:", x)
 
-    # 2. The channel's own uploads. Catches new episodes when a new year's playlist starts.
-    cid = data["channel"]
-    for q in ("channel_id=" + cid, "playlist_id=UULF" + cid[2:]) if cid else ():
+    # 2. New videos in the latest playlist, then on the channel itself.
+    latest = data["playlists"][max(data["playlists"])]
+    cid = data["channel"] = data["channel"] or getattr(page, "channel", "")
+    sources = [
+        ("playlist feed", lambda: feed("playlist_id=" + latest)),
+        ("playlist page", lambda: page("playlist?list=" + latest)),
+        ("channel feed", lambda: feed("channel_id=" + cid)),
+        ("channel page", lambda: page("@Hollyoaks/videos")),
+    ]
+    for name, load in sources:
         try:
-            _, items = feed(q)
-            ok += 1
-            for it in items:
-                if is_episode(it[1]):
-                    add(*it)
+            items = load()
+            if not items:
+                raise OSError("empty")
         except Exception as x:
-            print("channel feed failed:", x)
-
-    # 3. Fill in any missing titles.
-    for e in eps:
-        if e.get("title"):
+            print(name, "failed:", x)
             continue
-        try:
-            u = "https://www.youtube.com/oembed?format=json&url=" + urllib.parse.quote(
-                "https://www.youtube.com/watch?v=" + e["id"], safe="")
-            j = json.loads(get(u))
-            head, date, ep = parse_title(j["title"])
-            e["title"] = head
-            if date:
-                e["date"] = date
-            if ep:
-                e["ep"] = ep
-        except Exception as x:
-            print("title for", e["id"], "failed:", x)
+        ok += 1
+        print(name, "ok:", len(items), "items")
+        for vid, title in items:
+            if len(vid) != 11 or vid in known or (title and not is_episode(title)):
+                continue
+            try:
+                j = oembed(vid)
+            except Exception as x:
+                print("could not confirm", vid, x)
+                continue
+            if j.get("author_name") == "Hollyoaks" and is_episode(j["title"]):
+                add(vid, j["title"])
 
     # Newest first. Python's sort is stable, so playlist order settles ties.
     eps.sort(key=lambda e: e.get("date") or "0000", reverse=True)
@@ -133,9 +168,9 @@ def main():
                 json.dumps(data["channel"]), json.dumps(data["playlists"])))
             f.write(",\n".join(json.dumps(e, ensure_ascii=False) for e in eps))
             f.write("\n]\n}\n")
-    print(len(eps), "episodes, feeds that answered:", ok)
+    print(len(eps), "episodes, sources that answered:", ok)
     if not ok:
-        sys.exit("No YouTube feed answered. Will try again on the next run.")
+        sys.exit("YouTube did not answer. Will try again on the next run.")
 
 
 if __name__ == "__main__":
