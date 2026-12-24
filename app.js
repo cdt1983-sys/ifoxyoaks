@@ -251,7 +251,18 @@
   function big(on) {
     root.classList.toggle('big', on);
     if (!on) reveal();
+    // Computers can hide the browser itself too. The old iPad has no such call and skips this.
+    var p = null;
+    if (on && root.requestFullscreen) p = root.requestFullscreen();
+    if (!on && document.fullscreenElement) p = document.exitFullscreen();
+    if (p && p.catch) p.catch(function () { /* the page still fills the window */ });
   }
+  document.addEventListener('fullscreenchange', function () {
+    if (!document.fullscreenElement && root.classList.contains('big')) big(false);
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && root.classList.contains('big')) big(false);
+  });
   $('big').addEventListener('click', function () { big(true); if (ready && !playing) player.playVideo(); });
   $('small').addEventListener('click', function () { big(false); });
 
