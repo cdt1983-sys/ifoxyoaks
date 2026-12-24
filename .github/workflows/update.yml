@@ -1,0 +1,29 @@
+name: Update episodes
+on:
+  schedule:
+    - cron: "17 */4 * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+  pages: write
+concurrency:
+  group: update
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 update.py
+      - name: Save new episodes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if git diff --quiet -- episodes.json; then echo "Nothing new"; exit 0; fi
+          git config user.name "iFoxyOaks updater"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Add new episodes" -- episodes.json
+          git pull --rebase
+          git push
+          # Pushes made by a workflow don't republish the site, so ask for that directly.
+          gh api -X POST "repos/${GITHUB_REPOSITORY}/pages/builds" || echo "Pages is not on yet"
